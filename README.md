@@ -1,5 +1,9 @@
 # gatepost
 
+![demo](docs/demo.gif)
+
+*Real output of `gatepost test` and `gatepost explain` on a fresh `gatepost init` policy with `hooks: true`, replayed as an animation (the typing is simulated, the output is not).*
+
 > Status: 0.2.0, early. 35 unit and end-to-end tests pass. Not yet verified against live Claude Code, Cursor, Codex or Gemini sessions (see Limits). Similar tools exist (see the comparison below).
 
 One policy file for **Claude Code, Cursor CLI, Codex CLI and Gemini CLI**.
@@ -129,6 +133,10 @@ Within its scope, yes: one policy format (v1, frozen), four agents, generate, te
 - Unverified items (Cursor `command:args` globs and path depth, Cursor `beforeReadFile` payload used only from the docs' field list, Gemini `&&` handling, Codex file deny) are listed in docs/formats.md.
 - Hook commands contain absolute paths to this machine's Python, so run `generate` on each machine. Codex asks you to trust new hooks. Audit logs hold the command text (truncated to 200 characters); keep `.gatepost/` out of git.
 - Gemini ignores `.gemini/policies` inside a project today; use `--gemini-user`.
+
+## Related
+
+[overlapwatch](https://github.com/ahmedeidmansy/overlapwatch) is a sibling tool by the same author. It warns while parallel coding agents in git worktrees edit the same code. gatepost limits what each agent may do; overlapwatch tells you when two of them collide.
 
 ## Tests
 
