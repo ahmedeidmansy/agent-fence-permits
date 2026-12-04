@@ -1,0 +1,34 @@
+# gatepost policy: one file, native config for Claude Code, Cursor CLI, Codex CLI and Gemini CLI.
+version: 1
+extends: [recommended]      # secrets, destructive commands, self-protection (see `gatepost coverage`)
+agents: [claude, cursor, codex, gemini]
+hooks: true                # true: also install a pre-tool hook that catches `sudo sh -c ...` style bypasses
+audit: true                # true: hooks log denied/asked calls to .gatepost/audit.jsonl
+strict: false               # true: `generate` refuses if any rule cannot be enforced by a listed agent
+
+rules:
+  - deny: edit
+    match: ["migrations/applied/"]
+    reason: Applied migrations are never edited.
+  - allow: command
+    match: ["git status", "git diff", "git log", "ls", "npm test"]
+
+# `gatepost test` checks these against the policy (what you intend), then shows
+# what each agent's generated config really does with the same input.
+tests:
+  - read: .env
+    expect: deny
+  - read: src/app.py
+    expect: default
+  - edit: migrations/applied/001.sql
+    expect: deny
+  - command: git push --force origin main
+    expect: deny
+  - command: sudo sh -c 'git push --force'
+    expect: deny
+  - command: git push origin main
+    expect: ask
+  - command: cat .env
+    expect: deny
+  - command: git status
+    expect: allow
