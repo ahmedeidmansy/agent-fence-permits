@@ -1,9 +1,9 @@
-# gatepost policy: one file, native config for Claude Code, Cursor CLI, Codex CLI and Gemini CLI.
+# agent-fence-permits policy: one file, native config for Claude Code, Cursor CLI, Codex CLI and Gemini CLI.
 version: 1
-extends: [recommended]      # secrets, destructive commands, self-protection (see `gatepost coverage`)
+extends: [recommended]      # secrets, destructive commands, self-protection (see `agent-fence-permits coverage`)
 agents: [claude, cursor, codex, gemini]
 hooks: true                # true: also install a pre-tool hook that catches `sudo sh -c ...` style bypasses
-audit: true                # true: hooks log denied/asked calls to .gatepost/audit.jsonl
+audit: true                # true: hooks log denied/asked calls to .agent-fence-permits/audit.jsonl
 strict: false               # true: `generate` refuses if any rule cannot be enforced by a listed agent
 
 rules:
@@ -13,7 +13,7 @@ rules:
   - allow: command
     match: ["git status", "git diff", "git log", "ls", "npm test"]
 
-# `gatepost test` checks these against the policy (what you intend), then shows
+# `agent-fence-permits test` checks these against the policy (what you intend), then shows
 # what each agent's generated config really does with the same input.
 tests:
   - read: .env

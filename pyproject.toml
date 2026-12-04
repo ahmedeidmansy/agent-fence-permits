@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gatepost"
+name = "agent-fence-permits"
 version = "0.2.0"
 description = "One policy file for Claude Code, Cursor, Codex CLI and Gemini CLI, plus a test command that shows where each agent's native config falls short."
 readme = "README.md"
@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 dependencies = []
 
 [project.scripts]
-gatepost = "gatepost.cli:main"
+agent-fence-permits = "agent_fence_permits.cli:main"
 
 [tool.setuptools]
-packages = ["gatepost"]
+packages = ["agent_fence_permits"]

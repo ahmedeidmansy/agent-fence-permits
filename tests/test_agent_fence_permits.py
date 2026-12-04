@@ -1,6 +1,6 @@
 import json, os, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from gatepost import yamlmini, core, agents as A, cli
+from agent_fence_permits import yamlmini, core, agents as A, cli
 
 POLICY = """
 version: 1
@@ -128,7 +128,7 @@ class Classify(unittest.TestCase):
 
 class EndToEnd(unittest.TestCase):
     def run_cli(self, d, *args):
-        return subprocess.run([sys.executable, "-m", "gatepost", "-p", os.path.join(d, "policy.yaml"), *args],
+        return subprocess.run([sys.executable, "-m", "agent_fence_permits", "-p", os.path.join(d, "policy.yaml"), *args],
                               capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__), ".."))
     def test_flow(self):
         with tempfile.TemporaryDirectory() as d:
@@ -173,7 +173,7 @@ if __name__ == "__main__":
 
 # ---------------------------------------------------------------- v0.2 additions
 import io
-from gatepost import hooks as H, presets
+from agent_fence_permits import hooks as H, presets
 
 
 def run_hook(agent, payload, policy_path, root, env=None):
@@ -205,7 +205,7 @@ class Presets(unittest.TestCase):
         self.assertEqual(core.decide(p, "read", ".env")[0], "deny")
         self.assertEqual(core.decide(p, "edit", ".claude/settings.json")[0], "deny")
         self.assertEqual(core.decide(p, "command", "git push origin main")[0], "ask")
-        self.assertEqual(core.decide(p, "command", "gatepost generate")[0], "deny")
+        self.assertEqual(core.decide(p, "command", "agent-fence-permits generate")[0], "deny")
     def test_unknown_preset(self):
         with self.assertRaises(core.PolicyError):
             core.parse_policy({"extends": ["nope"]})
@@ -256,22 +256,22 @@ class HookRuntime(unittest.TestCase):
         self.assertEqual(run_hook("claude", {}, os.path.join(self.d, "missing.yaml"), self.d)[0], 2)
     def test_audit_log_only_deny_and_ask(self):
         run_hook("claude", {"tool_name": "Bash", "tool_input": {"command": "ls"}}, self.pp, self.d)
-        self.assertFalse(os.path.exists(os.path.join(self.d, ".gatepost", "audit.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".agent-fence-permits", "audit.jsonl")))
         run_hook("claude", {"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}, self.pp, self.d)
-        rows = [json.loads(x) for x in open(os.path.join(self.d, ".gatepost", "audit.jsonl"))]
+        rows = [json.loads(x) for x in open(os.path.join(self.d, ".agent-fence-permits", "audit.jsonl"))]
         self.assertEqual(rows[0]["decision"], "deny")
     def test_user_layer_tightens(self):
         up = os.path.join(self.d, "user.yaml")
         with open(up, "w") as f:
             f.write("rules:\n  - deny: command\n    match: [ls]\n")
         c, out, _ = run_hook("claude", {"tool_name": "Bash", "tool_input": {"command": "ls"}}, self.pp, self.d,
-                             env={"GATEPOST_USER_POLICY": up})
+                             env={"AGENT_FENCE_PERMITS_USER_POLICY": up})
         self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
 class HookInstall(unittest.TestCase):
     def cli(self, d, *a):
-        return subprocess.run([sys.executable, "-m", "gatepost", "-p", os.path.join(d, "policy.yaml"), *a],
+        return subprocess.run([sys.executable, "-m", "agent_fence_permits", "-p", os.path.join(d, "policy.yaml"), *a],
                               capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__), ".."))
     def test_install_merge_and_remove(self):
         with tempfile.TemporaryDirectory() as d:
@@ -288,14 +288,14 @@ class HookInstall(unittest.TestCase):
             for p, key in ((".gemini/settings.json", "BeforeTool"), (".codex/hooks.json", "PreToolUse"),
                            (".cursor/hooks.json", "beforeShellExecution")):
                 self.assertIn(key, json.load(open(os.path.join(d, p)))["hooks"], p)
-            self.assertTrue(os.path.exists(os.path.join(d, ".gatepost", "hook.py")))
+            self.assertTrue(os.path.exists(os.path.join(d, ".agent-fence-permits", "hook.py")))
             self.cli(d, "generate")  # idempotent
             s2 = json.load(open(os.path.join(d, ".claude", "settings.json")))
             self.assertEqual(len(s2["hooks"]["PreToolUse"]), 2)
             self.assertEqual(self.cli(d, "check").returncode, 0)
             self.assertEqual(self.cli(d, "doctor").returncode, 0, self.cli(d, "doctor").stdout)
             # the installed hook script really runs
-            p = subprocess.run([sys.executable, os.path.join(d, ".gatepost", "hook.py"), "claude"],
+            p = subprocess.run([sys.executable, os.path.join(d, ".agent-fence-permits", "hook.py"), "claude"],
                                input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}),
                                capture_output=True, text=True)
             self.assertEqual(json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -306,13 +306,13 @@ class HookInstall(unittest.TestCase):
             s3 = json.load(open(os.path.join(d, ".claude", "settings.json")))
             self.assertEqual(len(s3["hooks"]["PreToolUse"]), 1)
             self.assertIn("mine.sh", json.dumps(s3))
-            self.assertFalse(os.path.exists(os.path.join(d, ".gatepost", "hook.py")))
+            self.assertFalse(os.path.exists(os.path.join(d, ".agent-fence-permits", "hook.py")))
     def test_hooks_off_creates_no_hook_files(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "policy.yaml"), "w") as f:
                 f.write("extends: [recommended]\n")
             self.assertEqual(self.cli(d, "generate").returncode, 0)
-            for p in (".gemini/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".gatepost/hook.py"):
+            for p in (".gemini/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".agent-fence-permits/hook.py"):
                 self.assertFalse(os.path.exists(os.path.join(d, p)), p)
     def test_strict_refuses_then_hooks_fix_it(self):
         with tempfile.TemporaryDirectory() as d:

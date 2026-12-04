@@ -1,4 +1,4 @@
-"""A tiny YAML-subset reader so gatepost has zero dependencies.
+"""A tiny YAML-subset reader so agent-fence-permits has zero dependencies.
 
 Supported: nested maps, lists ("- item", "- key: value" maps), inline lists
 [a, b], quoted and plain scalars, true/false/null/ints, and # comments.

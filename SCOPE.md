@@ -1,6 +1,6 @@
 # Scope
 
-gatepost does one thing: turn one permission policy into each coding agent's own config, optionally enforce it with that agent's pre-tool hook, and show where each agent falls short.
+agent-fence-permits does one thing: turn one permission policy into each coding agent's own config, optionally enforce it with that agent's pre-tool hook, and show where each agent falls short.
 
 ## Frozen
 

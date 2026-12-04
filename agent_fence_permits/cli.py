@@ -6,16 +6,16 @@ import sys
 from . import __version__, agents as A, core, hooks as H
 
 DEFAULT_POLICY = "policy.yaml"
-MANAGED_PATH = ".gatepost/managed.json"
+MANAGED_PATH = ".agent-fence-permits/managed.json"
 LABEL = {"deny": "DENY", "ask": "ASK", "allow": "ALLOW", "default": "--"}
 
 STARTER = """\
-# gatepost policy: one file, native config for Claude Code, Cursor CLI, Codex CLI and Gemini CLI.
+# agent-fence-permits policy: one file, native config for Claude Code, Cursor CLI, Codex CLI and Gemini CLI.
 version: 1
-extends: [recommended]      # secrets, destructive commands, self-protection (see `gatepost coverage`)
+extends: [recommended]      # secrets, destructive commands, self-protection (see `agent-fence-permits coverage`)
 agents: [claude, cursor, codex, gemini]
 hooks: false                # true: also install a pre-tool hook that catches `sudo sh -c ...` style bypasses
-audit: false                # true: hooks log denied/asked calls to .gatepost/audit.jsonl
+audit: false                # true: hooks log denied/asked calls to .agent-fence-permits/audit.jsonl
 strict: false               # true: `generate` refuses if any rule cannot be enforced by a listed agent
 
 rules:
@@ -25,7 +25,7 @@ rules:
   - allow: command
     match: ["git status", "git diff", "git log", "ls", "npm test"]
 
-# `gatepost test` checks these against the policy (what you intend), then shows
+# `agent-fence-permits test` checks these against the policy (what you intend), then shows
 # what each agent's generated config really does with the same input.
 tests:
   - read: .env
@@ -48,14 +48,14 @@ tests:
 
 
 def die(msg, code=2):
-    print("gatepost: " + msg, file=sys.stderr)
+    print("agent-fence-permits: " + msg, file=sys.stderr)
     sys.exit(code)
 
 
 def load(args):
     path = args.policy
     if not os.path.exists(path):
-        die("no policy file at %s (run `gatepost init`)" % path)
+        die("no policy file at %s (run `agent-fence-permits init`)" % path)
     try:
         pol = core.load_policy(path)
     except core.PolicyError as e:
@@ -105,7 +105,7 @@ def build(pol, root):
         for n in notes:
             r = rules.get(n["rule"])
             if r and n["status"] == A.NOTE_NO and H.supports(n["agent"], r.kind, r.decision):
-                n["status"], n["msg"] = A.NOTE_PARTIAL, "Enforced by the gatepost hook only (runs when the hook is trusted and starts)."
+                n["status"], n["msg"] = A.NOTE_PARTIAL, "Enforced by the agent-fence-permits hook only (runs when the hook is trusted and starts)."
             elif r and n["status"] == A.NOTE_NO and H.shell_covered(n["agent"], r.kind):
                 n["status"], n["msg"] = A.NOTE_PARTIAL, "No file-read tool rule; the hook blocks shell reads like `cat` only."
     return out_files, notes, new_managed, existing
@@ -164,7 +164,7 @@ def cmd_init(args):
         die("%s already exists (use --force to overwrite)" % args.policy)
     with open(args.policy, "w", encoding="utf-8") as f:
         f.write(STARTER)
-    print("wrote %s. Next: gatepost test   then   gatepost generate" % args.policy)
+    print("wrote %s. Next: agent-fence-permits test   then   agent-fence-permits generate" % args.policy)
 
 
 def cmd_generate(args):
@@ -182,7 +182,7 @@ def cmd_generate(args):
         sys.exit(1)
     dest = {}
     for p in gen:
-        dest[p] = os.path.expanduser("~/.gemini/policies/gatepost.toml") if (p == A.GEMINI_FILE and args.gemini_user) \
+        dest[p] = os.path.expanduser("~/.gemini/policies/agent-fence-permits.toml") if (p == A.GEMINI_FILE and args.gemini_user) \
             else os.path.join(root, p)
     for p, content in gen.items():
         full = dest[p]
@@ -206,7 +206,7 @@ def cmd_generate(args):
             f.write("\n")
     problems = unenforced
     if problems:
-        print("\nNot enforced by these agents (see `gatepost coverage` for the full picture):")
+        print("\nNot enforced by these agents (see `agent-fence-permits coverage` for the full picture):")
         seen = set()
         for n in problems:
             key = (n["agent"], n["msg"])
@@ -292,7 +292,7 @@ def cmd_check(args):
         elif have != content:
             drift.append(p)
     if drift:
-        print("Out of date (run `gatepost generate`): " + ", ".join(drift))
+        print("Out of date (run `agent-fence-permits generate`): " + ", ".join(drift))
         sys.exit(1)
     print("Generated configs match the policy.")
 
@@ -305,7 +305,7 @@ def cmd_hook(args):
 
 def cmd_log(args):
     pol, root = load(args)
-    path = os.path.join(root, ".gatepost", "audit.jsonl")
+    path = os.path.join(root, ".agent-fence-permits", "audit.jsonl")
     if not os.path.exists(path):
         die("no audit log yet (set `audit: true` and `hooks: true`)", 1)
     rows = [json.loads(x) for x in open(path, encoding="utf-8") if x.strip()]
@@ -327,19 +327,19 @@ def cmd_doctor(args):
             if existing.get(p) is not None:
                 problems.append("%s should be removed (run generate)" % p)
         elif existing.get(p) != content:
-            problems.append("%s is %s (run `gatepost generate`)" % (p, "missing" if p not in existing else "out of date"))
+            problems.append("%s is %s (run `agent-fence-permits generate`)" % (p, "missing" if p not in existing else "out of date"))
     if pol.hooks:
         for a in pol.agents:
             cfg = {"claude": H.CLAUDE_SETTINGS, "gemini": H.GEMINI_SETTINGS, "codex": H.CODEX_HOOKS, "cursor": H.CURSOR_HOOKS}[a]
             if "hook.py" not in (existing.get(cfg) or ""):
-                problems.append("%s has no gatepost hook" % cfg)
+                problems.append("%s has no agent-fence-permits hook" % cfg)
         if not os.path.exists(sys.executable):
             problems.append("python path in hook commands does not exist")
         if "codex" in pol.agents:
             warns.append("Codex asks you to review and trust new hooks (`/hooks`) before they run.")
-        warns.append("Hook commands contain absolute paths on this machine; run `gatepost generate` on each machine.")
-    if "gemini" in pol.agents and not os.path.exists(os.path.expanduser("~/.gemini/policies/gatepost.toml")):
-        warns.append("Gemini ignores .gemini/policies in the project. Install with `gatepost generate --gemini-user`.")
+        warns.append("Hook commands contain absolute paths on this machine; run `agent-fence-permits generate` on each machine.")
+    if "gemini" in pol.agents and not os.path.exists(os.path.expanduser("~/.gemini/policies/agent-fence-permits.toml")):
+        warns.append("Gemini ignores .gemini/policies in the project. Install with `agent-fence-permits generate --gemini-user`.")
     for path, key in ((A.CLAUDE_FILE, "claude"), (A.CURSOR_FILE, "cursor")):
         try:
             perms = json.loads(existing.get(path) or "{}").get("permissions", {})
@@ -353,7 +353,7 @@ def cmd_doctor(args):
             warns.append("%s sets defaultMode bypassPermissions: prompts (ask rules) are skipped." % path)
     failed = sum(1 for t in pol.tests if core.decide(pol, t["kind"], t["target"], root)[0] != t["expect"])
     if failed:
-        problems.append("%d policy test(s) fail (run `gatepost test`)" % failed)
+        problems.append("%d policy test(s) fail (run `agent-fence-permits test`)" % failed)
     for w in warns:
         print("warn  " + w)
     for pr in problems:
@@ -364,8 +364,8 @@ def cmd_doctor(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="gatepost", description="One policy file for every coding agent.")
-    ap.add_argument("--version", action="version", version="gatepost " + __version__)
+    ap = argparse.ArgumentParser(prog="agent-fence-permits", description="One policy file for every coding agent.")
+    ap.add_argument("--version", action="version", version="agent-fence-permits " + __version__)
     ap.add_argument("-p", "--policy", default=DEFAULT_POLICY, help="policy file (default policy.yaml)")
     ap.add_argument("--root", help="project root (default: the policy file's folder)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -382,7 +382,7 @@ def main(argv=None):
     s.add_argument("--accept-unenforced", action="store_true", help="override strict")
     s.set_defaults(fn=cmd_generate)
 
-    s = sub.add_parser("explain", help='what happens if an agent tries X, e.g. `gatepost explain read .env`')
+    s = sub.add_parser("explain", help='what happens if an agent tries X, e.g. `agent-fence-permits explain read .env`')
     s.add_argument("kind", choices=core.KINDS)
     s.add_argument("target", nargs="+")
     s.add_argument("--agent", action="append")

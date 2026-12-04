@@ -4,7 +4,7 @@ The intent evaluator answers: what does the policy author want to happen?
 It is deliberately smarter than any agent's native matcher (it unwraps
 `sh -c`, `sudo`, `git -C x`, absolute binary paths...). The per-agent
 evaluators in agents.py are deliberately literal. The difference between the
-two is what `gatepost coverage` reports as a gap.
+two is what `agent-fence-permits coverage` reports as a gap.
 """
 import fnmatch
 import json
@@ -60,7 +60,7 @@ def parse_policy(data, source="<memory>"):
     if unknown:
         raise PolicyError("unknown top-level keys: %s" % ", ".join(sorted(unknown)))
     if data.get("version", 1) != 1:
-        raise PolicyError("unsupported version %r (this gatepost reads version 1)" % data.get("version"))
+        raise PolicyError("unsupported version %r (this agent-fence-permits reads version 1)" % data.get("version"))
     agents = data.get("agents") or list(AGENTS)
     if not isinstance(agents, list) or any(a not in AGENTS for a in agents):
         raise PolicyError("agents must be a list from: %s" % ", ".join(AGENTS))
